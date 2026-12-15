@@ -8,10 +8,24 @@ async function fetchJson(name) {
   return response.json();
 }
 
+/** Обёртка: сообщает о завершении каждого запроса (для прогресса загрузки). */
+function track(promise, onProgress) {
+  return promise.then(
+    (value) => {
+      onProgress?.();
+      return value;
+    },
+    (error) => {
+      onProgress?.();
+      throw error;
+    },
+  );
+}
+
 let textsPromise = null;
 let namesPromise = null;
 
-export async function loadCoreData() {
+export async function loadCoreData(onProgress) {
   const [
     meta,
     documents,
@@ -21,13 +35,13 @@ export async function loadCoreData() {
     towns,
     dates,
   ] = await Promise.all([
-    fetchJson('meta.json'),
-    fetchJson('documents.json'),
-    fetchJson('boxplot.json'),
-    fetchJson('twoClusters.json'),
-    fetchJson('rareClusters.json'),
-    fetchJson('towns.json'),
-    fetchJson('dates.json'),
+    track(fetchJson('meta.json'), onProgress),
+    track(fetchJson('documents.json'), onProgress),
+    track(fetchJson('boxplot.json'), onProgress),
+    track(fetchJson('twoClusters.json'), onProgress),
+    track(fetchJson('rareClusters.json'), onProgress),
+    track(fetchJson('towns.json'), onProgress),
+    track(fetchJson('dates.json'), onProgress),
   ]);
 
   const documentsById = new Map(documents.map((doc) => [doc.id, doc]));
@@ -44,9 +58,9 @@ export async function loadCoreData() {
   };
 }
 
-export function loadTexts() {
+export function loadTexts(onProgress) {
   if (!textsPromise) {
-    textsPromise = fetchJson('texts.json').catch((error) => {
+    textsPromise = track(fetchJson('texts.json'), onProgress).catch((error) => {
       textsPromise = null;
       throw error;
     });
@@ -54,9 +68,9 @@ export function loadTexts() {
   return textsPromise;
 }
 
-export function loadNames() {
+export function loadNames(onProgress) {
   if (!namesPromise) {
-    namesPromise = fetchJson('names.json').catch((error) => {
+    namesPromise = track(fetchJson('names.json'), onProgress).catch((error) => {
       namesPromise = null;
       throw error;
     });

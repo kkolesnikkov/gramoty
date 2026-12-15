@@ -361,9 +361,13 @@ body[data-scene='intro'] .nav-button--prev { display: none; }
 body[data-scene='intro'] .nav-dock { justify-content: flex-end; }
 
 /* ════════ loading screen ════════════════════════ */
-.loading { position: fixed; z-index: 9999; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; background: var(--bg-page); font-size: 18px; color: var(--text-secondary); transition: opacity .5s; }
+.loading { position: fixed; z-index: 9999; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 28px; background: var(--bg-page); font-size: 18px; color: var(--text-secondary); transition: opacity .5s; }
 .loading--hidden { opacity: 0; pointer-events: none; }
-.loading__bark { inline-size: 48px; block-size: 48px; border-radius: 8px; background: var(--accent-gold); opacity: .6; }
+/* Символ с фавикона: треть высоты страницы, проявляется слева направо. */
+.loading__figure { display: flex; flex-direction: column; align-items: stretch; gap: 18px; width: fit-content; }
+.loading__glyph { height: 33vh; width: auto; display: block; color: var(--ink); }
+.loading__bar { height: 2px; background: rgba(0, 0, 0, 0.12); border-radius: 1px; overflow: hidden; }
+.loading__bar-fill { display: block; height: 100%; width: 0%; background: var(--accent-gold, #cb9f40); transition: width .3s ease; }
 
 /* ════════ object nodes ──────────────────────────────── */
 .object { cursor: pointer; }

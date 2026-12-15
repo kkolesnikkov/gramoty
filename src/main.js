@@ -32,6 +32,8 @@ const prevButton = document.getElementById('prev');
 const nextButton = document.getElementById('next');
 const progressEl = document.getElementById('progress');
 const loadingEl = document.getElementById('loading');
+const loadingClipRect = document.getElementById('loading-clip-rect');
+const loadingBarFill = document.getElementById('loading-bar-fill');
 const peopleCanvasEl = document.getElementById('people-canvas');
 
 let coreData = null;
@@ -70,6 +72,19 @@ function hideLegend() { legendEl?.remove(); legendEl = null; }
 let peopleHideTimer = null;
 let goldHighlightTimer = null;
 let storyCardEls = [];
+
+/* ── progress of the loading screen ─────────────────── */
+const LOADING_GLYPH_WIDTH = 101.63; // glyph width in viewBox units
+function setLoadProgress(progress) {
+  const p = Math.min(1, Math.max(0, progress));
+  // The symbol appears left to right: clip rectangle grows in width.
+  if (loadingClipRect) {
+    loadingClipRect.style.width = `${(LOADING_GLYPH_WIDTH * p).toFixed(2)}px`;
+  }
+  if (loadingBarFill) {
+    loadingBarFill.style.width = `${(p * 100).toFixed(1)}%`;
+  }
+}
 
 /** Детерминированная перетасовка Фишера—Йетса: одинаковый seed → одинаковый набор точек на соседних слайдах. */
 function shuffledPool(size, seed) {
@@ -751,11 +766,18 @@ async function init() {
     loadingEl?.classList.remove('loading--hidden');
 
     // Все три запроса идут параллельно — экономит два round-trip на старте.
+    // Прогресс: 9 файлов данных, символ проявляется слева направо.
+    let loadedFiles = 0;
+    const onProgress = () => {
+      loadedFiles += 1;
+      setLoadProgress(loadedFiles / 9);
+    };
     const [core, texts, names] = await Promise.all([
-      loadCoreData(),
-      loadTexts(),
-      loadNames(),
+      loadCoreData(onProgress),
+      loadTexts(onProgress),
+      loadNames(onProgress),
     ]);
+    setLoadProgress(1);
     coreData = core;
     textsData = texts;
 
