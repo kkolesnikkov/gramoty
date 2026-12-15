@@ -51,8 +51,28 @@ const server = http.createServer((req, res) => {
     objects: document.querySelectorAll('#objects-layer .object').length,
   }));
 
+  // Перезагрузка должна вернуть на первый слайд
+  await page.reload({ waitUntil: 'networkidle' });
+  await page.waitForTimeout(1500);
+  const afterReload = await page.evaluate(() => ({
+    scene: document.body.dataset.scene,
+    hash: location.hash,
+  }));
+
+  // Глубинная ссылка при обычном заходе (не reload) продолжает работать
+  await page.goto('http://127.0.0.1:4173/#/s/4/0', { waitUntil: 'networkidle' });
+  await page.waitForTimeout(1500);
+  const deepLink = await page.evaluate(() => ({
+    scene: document.body.dataset.scene,
+    hash: location.hash,
+  }));
+
   await browser.close();
   server.close();
-  console.log(JSON.stringify({ loadingHidden, firstScene: sceneId, afterClicks: state, errors }, null, 2));
-  process.exit(errors.length ? 1 : 0);
+  console.log(JSON.stringify({ loadingHidden, firstScene: sceneId, afterClicks: state, afterReload, deepLink, errors }, null, 2));
+  const fail =
+    errors.length > 0 ||
+    afterReload.scene !== 'intro' ||
+    deepLink.scene !== 'genres-boxplot';
+  process.exit(fail ? 1 : 0);
 })().catch((e) => { console.error('FATAL', e); process.exit(1); });

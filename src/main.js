@@ -833,7 +833,15 @@ async function init() {
     bindObjectTooltip();
 
     /* ── launch ────────────────────────────────────── */
-    const startIndex = parseHash(window.location.hash) || 0;
+    let startIndex = parseHash(window.location.hash) || 0;
+    if (isPageReload()) {
+      // Обновление страницы всегда возвращает к началу истории;
+      // хеш из адресной строки при этом убираем.
+      startIndex = 0;
+      if (window.location.hash) {
+        window.history.replaceState(null, '', window.location.pathname + window.location.search);
+      }
+    }
     engine.start(startIndex);
 
     isInitialised = true;
@@ -854,6 +862,18 @@ function parseHash(hash) {
   if (!match) return null;
   if (!engine) return null;
   return engine.routeToIndex(parseInt(match[1]), parseInt(match[2]));
+}
+
+/** true, если страница открылась перезагрузкой (F5), а не переходом по ссылке. */
+function isPageReload() {
+  try {
+    const nav = performance.getEntriesByType?.('navigation')?.[0];
+    if (nav) return nav.type === 'reload';
+    // Запасной путь для старых браузеров: TYPE_RELOAD === 1.
+    return performance.navigation?.type === 1;
+  } catch {
+    return false;
+  }
 }
 
 function updateHash(info) {
