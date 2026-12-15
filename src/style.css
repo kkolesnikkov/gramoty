@@ -342,12 +342,16 @@ body {
   cursor: pointer;
   transition: opacity .2s, transform .2s;
   box-shadow: none;
+  opacity: .5;
 }
 .nav-button svg { inline-size: 30%; block-size: 30%; fill: currentColor; }
 .nav-button--next svg { translate: 1.5px 0; }
 .nav-button--prev svg { translate: -1.5px 0; }
 .nav-button:disabled { opacity: .2; cursor: default; transform: scale(.9); }
-.nav-button:not(:disabled):hover { transform: scale(1.08); }
+.nav-button:not(:disabled):hover { opacity: 1; transform: scale(1.08); }
+/* Фокус с клавиатуры (стрелки) не должен ломать круглую форму кнопки:
+   глобальный :focus-visible задаёт border-radius: 2px. */
+.nav-button:focus-visible { border-radius: 50%; opacity: 1; }
 .nav-button__label { display: none; }
 /* на титульном слайде кнопки «назад» нет */
 body[data-scene='intro'] .nav-button--prev { display: none; }
