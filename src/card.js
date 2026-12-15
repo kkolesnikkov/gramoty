@@ -46,6 +46,7 @@ export function cardComponent({ data, texts }) {
   img.className = 'card__image';
   img.alt = '';
   img.loading = 'lazy';
+  img.decoding = 'async';
   imgWrap.appendChild(img);
 
   const body = document.createElement('div');

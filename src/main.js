@@ -224,6 +224,7 @@ function renderStoryCards(docs, stage, targetPoint, opts = {}) {
     // Eager: карточка уже в зоне видимости, а раскладка колонок зависит
     // от высоты прориси — ленивая загрузка ломала пересборку сетки.
     img.loading = 'eager';
+    img.decoding = 'async';
     img.alt = `Изображение грамоты № ${doc.number}`;
     // Прорись недоступна → блок с изображением просто не появляется.
     const tryImage = (i) => {
@@ -355,6 +356,8 @@ function renderStoryCards(docs, stage, targetPoint, opts = {}) {
       const indices = measured
         .map((_, i) => i)
         .filter((i) => i % columnCount === c);
+      // Нечётное число карточек: последняя колонка может остаться пустой.
+      if (!indices.length) continue;
       let y = anchorY;
       if (anchorCenter) {
         const total =
@@ -620,27 +623,49 @@ function bindObjectTooltip() {
     if (!group || group.style.display === 'none') return null;
     return coreData?.documentsById?.get(group.dataset.id) || null;
   };
-  objectsLayer.addEventListener('pointerover', (event) => {
-    if (event.pointerType === 'touch') return;
-    const doc = docFromEvent(event);
-    if (!doc) return;
-    const rect = stageEl.getBoundingClientRect();
-    showTooltipForDoc(doc, event.clientX - rect.left, event.clientY - rect.top);
-  });
-  objectsLayer.addEventListener('pointermove', (event) => {
-    if (event.pointerType === 'touch') return;
-    if (tooltipEl?.hidden) return;
-    const doc = docFromEvent(event);
+
+  // Позиция тултипа обновляется не чаще одного раза на кадр: pointermove
+  // больше не делает принудительный layout на каждое движение мыши.
+  let tooltipFrame = null;
+  const pending = { x: 0, y: 0, doc: null };
+
+  const flushTooltip = () => {
+    tooltipFrame = null;
+    const doc = pending.doc;
     if (!doc) {
       hideTooltip();
       return;
     }
     const rect = stageEl.getBoundingClientRect();
-    showTooltipForDoc(doc, event.clientX - rect.left, event.clientY - rect.top);
+    showTooltipForDoc(doc, pending.x - rect.left, pending.y - rect.top);
+  };
+  const scheduleTooltip = (event) => {
+    pending.x = event.clientX;
+    pending.y = event.clientY;
+    pending.doc = docFromEvent(event);
+    if (tooltipFrame === null) {
+      tooltipFrame = requestAnimationFrame(flushTooltip);
+    }
+  };
+
+  objectsLayer.addEventListener('pointerover', (event) => {
+    if (event.pointerType === 'touch') return;
+    scheduleTooltip(event);
+  });
+  objectsLayer.addEventListener('pointermove', (event) => {
+    if (event.pointerType === 'touch') return;
+    scheduleTooltip(event);
   });
   objectsLayer.addEventListener('pointerout', (event) => {
     const group = event.target?.closest?.('.object');
-    if (group && !group.contains(event.relatedTarget)) hideTooltip();
+    if (group && !group.contains(event.relatedTarget)) {
+      pending.doc = null;
+      if (tooltipFrame !== null) {
+        cancelAnimationFrame(tooltipFrame);
+        tooltipFrame = null;
+      }
+      hideTooltip();
+    }
   });
   objectsLayer.addEventListener('click', (event) => {
     const group = event.target?.closest?.('.object');
@@ -725,10 +750,14 @@ async function init() {
   try {
     loadingEl?.classList.remove('loading--hidden');
 
-    coreData = await loadCoreData();
-    const texts = await loadTexts();
+    // Все три запроса идут параллельно — экономит два round-trip на старте.
+    const [core, texts, names] = await Promise.all([
+      loadCoreData(),
+      loadTexts(),
+      loadNames(),
+    ]);
+    coreData = core;
     textsData = texts;
-    const names = await loadNames();
 
     copyPanel = new CopyPanel(copyEl);
 

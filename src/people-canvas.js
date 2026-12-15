@@ -2,6 +2,11 @@
  * PeopleCanvas — рисует и анимирует иконки-людей через Canvas.
  * Зум — плавная интерполяция трансформа; смена режима подсветки —
  * мгновенная смена цвета точек (без кроссфейда, выделение не «пропадает»).
+ *
+ * Производительность: кадровый цикл работает только пока что-то реально
+ * анимируется (появление, зум, перетекание цветов). На статичном облаке
+ * цикл останавливается и не съедает CPU; любая новая команда будит его
+ * через _wake().
  */
 
 export class PeopleCanvas {
@@ -24,6 +29,7 @@ export class PeopleCanvas {
     this._dotStyles = null; // текущие (анимируемые) стили точек
     this._rafId = null;
     this._active = false;
+    this._dirty = false;
 
     this._reveal = 1;
     this._revealStart = 0;
@@ -41,7 +47,7 @@ export class PeopleCanvas {
 
     this._resize();
     this._bindResize();
-    this._tick();
+    // Кадровый цикл запускается по требованию (_wake), а не крутится вечно.
   }
 
   _resize() {
@@ -60,7 +66,12 @@ export class PeopleCanvas {
     let timer;
     window.addEventListener('resize', () => {
       clearTimeout(timer);
-      timer = setTimeout(() => { this._resize(); }, 200);
+      timer = setTimeout(() => {
+        this._resize();
+        // Канвас очищен при ресайзе — нужно перерисовать содержимое.
+        this._dirty = true;
+        this._wake();
+      }, 200);
     });
   }
 
@@ -69,6 +80,8 @@ export class PeopleCanvas {
     this._generated = true;
     this.people = [];
     this._dotStyles = new Array(count).fill(null);
+    this._dirty = true;
+    this._wake();
 
     let state = seed >>> 0;
     function rand() {
@@ -107,6 +120,8 @@ export class PeopleCanvas {
     this._chosenSet = null;
     this._graySet = null;
     this._target = { scale: 1, ox: 0, oy: 0 };
+    this._dirty = true;
+    this._wake();
   }
 
   setGenderColors(maleIds, femaleIds, chosenIds, grayIds) {
@@ -120,6 +135,8 @@ export class PeopleCanvas {
     this._goldSet = null;
     this.highlighted = new Set();
     this._target = { scale: 1, ox: 0, oy: 0 };
+    this._dirty = true;
+    this._wake();
   }
 
   /**
@@ -155,6 +172,8 @@ export class PeopleCanvas {
     } else {
       this._target = { scale: 1, ox: 0, oy: 0 };
     }
+    this._dirty = true;
+    this._wake();
   }
 
   resetMode() {
@@ -168,16 +187,35 @@ export class PeopleCanvas {
     this._chosenSet = null;
     this._graySet = null;
     this._target = { scale: 1, ox: 0, oy: 0 };
+    this._dirty = true;
+    this._wake();
   }
 
   setActive(active) {
-    this._active = Boolean(active);
+    const next = Boolean(active);
+    if (next === this._active) return;
+    this._active = next;
+    if (next) {
+      // Облако показано после простоя — перерисовать актуальным режимом.
+      this._dirty = true;
+      this._wake();
+    } else if (this._rafId !== null) {
+      cancelAnimationFrame(this._rafId);
+      this._rafId = null;
+    }
+  }
+
+  /** Будит кадровый цикл, если он остановлен и облако сейчас активно. */
+  _wake() {
+    if (this._active && this._rafId === null) {
+      this._rafId = requestAnimationFrame(() => this._tick());
+    }
   }
 
   /** Плавное появление всех точек с нуля. */
   revealAll(duration = 1000) {
     this._reveal = 0;
-    this._revealStart = performance.now();
+    this._revealStart = 0;
     this._revealDuration = Math.max(1, duration);
     this._mode = 'neutral';
     this.highlighted = new Set();
@@ -187,6 +225,8 @@ export class PeopleCanvas {
     this._chosenSet = null;
     this._graySet = null;
     this._target = { scale: 1, ox: 0, oy: 0 };
+    this._dirty = true;
+    this._wake();
     // With reduced motion the cloud must appear at once, no gradual reveal.
     if (this._reduced) {
       this._reveal = 1;
@@ -215,8 +255,10 @@ export class PeopleCanvas {
   // ===== АНИМАЦИОННЫЙ ЦИКЛ =====
 
   _tick() {
-    this._rafId = requestAnimationFrame(() => this._tick());
+    this._rafId = null;
     if (!this._active) return;
+
+    let moving = false;
 
     if (this._reveal < 1 && this._revealStart) {
       const progress = Math.min(
@@ -225,6 +267,7 @@ export class PeopleCanvas {
       );
       this._reveal = progress;
       if (progress >= 1) this._revealStart = 0;
+      else moving = true;
     }
 
     if (this._reduced) {
@@ -233,13 +276,35 @@ export class PeopleCanvas {
     } else {
       const sc = this._anim;
       const tg = this._target;
-      const speed = 0.08;
-      sc.scale += (tg.scale - sc.scale) * speed;
-      sc.ox += (tg.ox - sc.ox) * speed;
-      sc.oy += (tg.oy - sc.oy) * speed;
+      if (
+        Math.abs(tg.scale - sc.scale) > 0.001 ||
+        Math.abs(tg.ox - sc.ox) > 0.5 ||
+        Math.abs(tg.oy - sc.oy) > 0.5
+      ) {
+        const speed = 0.08;
+        sc.scale += (tg.scale - sc.scale) * speed;
+        sc.ox += (tg.ox - sc.ox) * speed;
+        sc.oy += (tg.oy - sc.oy) * speed;
+        moving = true;
+      } else {
+        // Зум «доехал» — фиксируем точные значения, кадр больше не меняется.
+        sc.scale = tg.scale;
+        sc.ox = tg.ox;
+        sc.oy = tg.oy;
+      }
     }
 
-    this._draw();
+    if (this._dirty || moving) {
+      // Рисуем только пока что-то реально анимируется: появление, зум,
+      // перетекание цветов. На статичном облаке цикл останавливается.
+      const settled = this._draw();
+      this._dirty = !settled;
+      moving = moving || !settled;
+    }
+
+    if (this._dirty || moving) {
+      this._rafId = requestAnimationFrame(() => this._tick());
+    }
   }
 
   /** Целевой стиль точки в текущем режиме (RGB-числа для интерполяции). */
@@ -284,6 +349,7 @@ export class PeopleCanvas {
     }
   }
 
+  /** Рисует кадр. Возвращает true, когда стили всех точек сошлись к цели. */
   _draw() {
     const ctx = this.ctx;
     const w = this.width;
@@ -301,6 +367,7 @@ export class PeopleCanvas {
     // к целевому стилю, никогда не исчезая и не мигая.
     const lerpSpeed = this._reduced ? 1 : 0.09;
     const styles = this._dotStyles || (this._dotStyles = this.people.map(() => null));
+    let allSettled = true;
 
     for (let index = 0; index < visibleCount; index += 1) {
       const p = this.people[index];
@@ -322,6 +389,23 @@ export class PeopleCanvas {
         cur.color[2] += (target.color[2] - cur.color[2]) * k;
         cur.alpha += (target.alpha - cur.alpha) * k;
         cur.radius += (target.radius - cur.radius) * k;
+        // Точка доехала до целевого стиля — фиксируем точные значения, чтобы
+        // кадры перестали отличаться и цикл мог остановиться.
+        if (
+          Math.abs(target.color[0] - cur.color[0]) <= 0.5 &&
+          Math.abs(target.color[1] - cur.color[1]) <= 0.5 &&
+          Math.abs(target.color[2] - cur.color[2]) <= 0.5 &&
+          Math.abs(target.alpha - cur.alpha) <= 0.004 &&
+          Math.abs(target.radius - cur.radius) <= 0.02
+        ) {
+          cur.color[0] = target.color[0];
+          cur.color[1] = target.color[1];
+          cur.color[2] = target.color[2];
+          cur.alpha = target.alpha;
+          cur.radius = target.radius;
+        } else {
+          allSettled = false;
+        }
       }
 
       const r = Math.round(cur.color[0]);
@@ -342,6 +426,7 @@ export class PeopleCanvas {
     }
     ctx.restore();
     ctx.globalAlpha = 1;
+    return allSettled;
   }
 
   // ===== ВСПОМОГАТЕЛЬНЫЕ =====
@@ -356,6 +441,9 @@ export class PeopleCanvas {
     this._chosenSet = null;
     this._graySet = null;
     this._target = { scale: 1, ox: 0, oy: 0 };
+    // Следующий показ должен перерисоваться нейтральным режимом.
+    this._dirty = true;
+    this._wake();
   }
 
   clear() {
@@ -366,10 +454,13 @@ export class PeopleCanvas {
     this._maleSet = null;
     this._femaleSet = null;
     this._chosenSet = null;
+    this._graySet = null;
     this._target = { scale: 1, ox: 0, oy: 0 };
     this._anim = { scale: 1, ox: 0, oy: 0 };
     this._dotStyles = null;
     this._reveal = 1;
     this._revealStart = 0;
+    this._dirty = true;
+    this._wake();
   }
 }
