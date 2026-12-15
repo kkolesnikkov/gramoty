@@ -1280,7 +1280,6 @@ function buildScenes({ coreData, texts, copyPanel, card, names }) {
     id: 'towns-non-novgorod',
     group: 'towns',
     copy: {
-      title: 'Не только Новгород',
       body: 'Новгород — не единственное место, где были найдены грамоты. В Старой Руссе, Торжке, Смоленске и других городах тоже есть находки, но они составляют около одной десятой (9%) от всего корпуса.',
       placement: 'left',
     },
@@ -1291,15 +1290,6 @@ function buildScenes({ coreData, texts, copyPanel, card, names }) {
     chrome: (ctx) => {
       const { chrome } = buildTownsLayout(ctx, { showLabels: true });
       return chrome;
-    },
-    enter: () => {
-      showLegend([
-        { color: 'var(--nov-troitsky)', label: 'Троицкий' },
-        { color: 'var(--nov-nerevsky)', label: 'Неревский' },
-        { color: 'var(--nov-other)', label: 'Другие раскопы' },
-        { color: 'var(--other-town)', label: 'Другие города' },
-        { color: 'var(--other-cities)', label: 'Прочие города' },
-      ]);
     },
     exit: () => { hideLegend(); },
   });
@@ -1327,7 +1317,7 @@ function buildScenes({ coreData, texts, copyPanel, card, names }) {
       {
         copy: {
           title: 'Датировки',
-          body: 'Дошедшие до нас грамоты относятся к периоду с XI века по XV. Ключевые события русской истории на фоне грамот.',
+          body: 'В этот же период расцветает Новгородская республика — особое государство на северо-западе Руси, управляемое народным собранием, вече.',
           placement: 'left',
         },
         layout: (ctx) => {
@@ -1348,9 +1338,11 @@ function buildScenes({ coreData, texts, copyPanel, card, names }) {
     group: 'finale',
     groupLabel: 'Итоги',
     copy: {
-      title: 'Итоги',
-      body: 'Найдено 1308 берестяных грамот — почти все в Новгороде, и почти половина из них — частные письма. Береста сохранила голоса обычных горожан: от азбуки Онфима до записки «с человеком грамотку пришли тайно».',
-      credit: 'Источник: gramoty.ru / Корпус берестяных грамот',
+      body: [
+        'Новгородские грамоты — не просто источник, это удивительное окно в мир людей, живших за почти 10 веков до нас. Сквозь грамоты мы видим, как эти люди жили, о чём думали, чем были заняты.',
+        'Проект основан на данных, собранных проектом «Древнерусские берестяные грамоты», и благодарит его создателей за данные, которыми они поделились.',
+      ],
+      credit: 'gramoty.ru / Корпус берестяных грамот',
     },
     layout: () => ({}),
     enter: () => { hidePeopleCloud(); showFinaleImage(); },
