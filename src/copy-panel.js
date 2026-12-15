@@ -15,6 +15,21 @@ function appendParagraphs(parent, body) {
   const items = Array.isArray(body) ? body : [body];
   for (const item of items) {
     if (item === null || item === undefined || item === '') continue;
+    if (typeof item === 'object' && item.image) {
+      const image = document.createElement('img');
+      image.className = 'copy-image';
+      image.src = item.image.src;
+      image.alt = item.image.alt || '';
+      image.loading = 'lazy';
+      parent.appendChild(image);
+      if (item.image.caption) {
+        const caption = document.createElement('p');
+        caption.className = 'copy-image-caption';
+        caption.textContent = item.image.caption;
+        parent.appendChild(caption);
+      }
+      continue;
+    }
     const paragraph = document.createElement('p');
     if (typeof item === 'string') {
       paragraph.textContent = item;

@@ -85,6 +85,20 @@ function shuffledPool(size, seed) {
 function clearStoryCards() {
   for (const el of storyCardEls) el.remove();
   storyCardEls = [];
+  document.removeEventListener('click', handleOutsideCardClick, true);
+}
+
+// Клик мимо карточек кластера закрывает их и снимает подсветку кластера.
+function handleOutsideCardClick(event) {
+  const target = event.target;
+  if (target instanceof Element && target.closest('.story-card, [data-cluster]')) return;
+  clearStoryCards();
+  document.querySelectorAll('.is-cluster-dim').forEach((node) => {
+    node.classList.remove('is-cluster-dim');
+  });
+  document.querySelectorAll('[data-cluster][data-active]').forEach((node) => {
+    node.removeAttribute('data-active');
+  });
 }
 
 function renderStoryCards(docs, stage, targetPoint, opts = {}) {
@@ -106,9 +120,10 @@ function renderStoryCards(docs, stage, targetPoint, opts = {}) {
     : mobile
       ? Math.min(width - 28, 340)
       : compact
-        ? list.length > 4
-          ? Math.min(178, Math.floor((width - 72) / 3))
-          : Math.min(212, width - 48)
+        ? Math.min(
+            318,
+            Math.floor((width - 48 - (list.length - 1) * 24) / Math.max(1, list.length)),
+          )
         : Math.min(360, width * 0.28);
   // Высоты карточек соответствуют размерам прорисей в CSS (окошко-под-прорись),
   // поэтому карточки раскладываются колонками: одинаковый отступ 24px между
@@ -117,7 +132,7 @@ function renderStoryCards(docs, stage, targetPoint, opts = {}) {
   // Высоты карточек под полное содержимое: прорись + шапка + оригинал +
   // перевод + метаданные (веерные карточки — легче).
   const mobileCardH = 285;
-  const cardH = gallery ? 375 : compact ? 245 : 320;
+  const cardH = gallery ? 375 : compact ? 368 : 320;
 
   // Описание колонок для каждого режима.
   let columnCount = 2;
@@ -144,7 +159,9 @@ function renderStoryCards(docs, stage, targetPoint, opts = {}) {
       56,
       copyRect ? Math.round(copyRect.bottom - stageRect.top) + 16 : 284,
     );
-    columnCount = list.length > 4 ? 3 : 2;
+    // Карточки стали крупнее (×1,5), поэтому выстраиваем их в один ряд
+    // по числу грамот: ширина карточки сама подстраивается под экран.
+    columnCount = Math.max(1, list.length);
     for (let c = 0; c < columnCount; c += 1) {
       columnX[c] = 24 + c * (cardW + GAP);
     }
@@ -316,6 +333,12 @@ function renderStoryCards(docs, stage, targetPoint, opts = {}) {
     storyCardEls.push(holder);
     holders[index] = holder;
   });
+
+  if (compact) {
+    // Карточки кластера закрываются кликом вне любой из них
+    // (клики по самим карточкам и по кластерам не считаются «вне»).
+    document.addEventListener('click', handleOutsideCardClick, true);
+  }
 
   // 3. После вставки: фактические высоты (окошки-под-прорись и переводы) —
   //    каждая колонка перекладывается заново, отступ между карточками
@@ -1145,7 +1168,17 @@ function buildScenes({ coreData, texts, copyPanel, card, names }) {
     group: 'genres',
     copy: {
       title: 'Редкие жанры',
-      body: 'Это были жанры грамот, представленные полнее всего, но существуют и жанры с небольшим количеством примеров. Чтобы посмотреть грамоты, нажмите на кластер. Некоторые из них могут быть особенно интересными и даже забавными. А какие-то совсем похожи на то, как мы общаемся сейчас.',
+      body: [
+        'Это были жанры грамот, представленные полнее всего, но существуют и жанры с небольшим количеством примеров. Чтобы посмотреть грамоты, нажмите на кластер. Некоторые из них могут быть особенно интересными и даже забавными. А какие-то совсем похожи на то, как мы общаемся сейчас.',
+        {
+          image: {
+            src: 'card-images/gramota-46-photo.jpg',
+            alt: 'Берестяная грамота №46 — полоска бересты с прорезями',
+            caption: 'Грамота №46 — береста с прорезями (Новгород, 1320–1340)',
+          },
+        },
+        'Перевод грамоты №46 («дразнилка», запись читается по вертикали, столбец за столбцом): «Невежда написал, пустомеля сказал, а кто это прочитал (читает), тот …»',
+      ],
       placement: 'left',
       hint: 'Нажмите на кластер — грамоты появятся слева под аннотацией. Повторный клик скрывает их.',
     },
