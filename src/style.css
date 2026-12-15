@@ -336,7 +336,8 @@ body {
 .nav-button {
   pointer-events: auto;
   display: flex; align-items: center; justify-content: center;
-  inline-size: clamp(38px, 3.125vw, 60px); block-size: clamp(38px, 3.125vw, 60px);
+  /* Круг в 1,5 раза меньше прежнего (38–60px → 25–40px). */
+  inline-size: clamp(25px, 2.083vw, 40px); block-size: clamp(25px, 2.083vw, 40px);
   border: none; border-radius: 50%;
   background: var(--btn); color: var(--btn-icon);
   cursor: pointer;
@@ -344,7 +345,9 @@ body {
   box-shadow: none;
   opacity: .5;
 }
-.nav-button svg { inline-size: 30%; block-size: 30%; fill: currentColor; }
+/* Круг уменьшен ×1,5 → иконку увеличиваем ×1,5 (30% → 45%),
+   чтобы её размер в пикселях остался прежним. */
+.nav-button svg { inline-size: 45%; block-size: 45%; fill: currentColor; }
 .nav-button--next svg { translate: 1.5px 0; }
 .nav-button--prev svg { translate: -1.5px 0; }
 .nav-button:disabled { opacity: .2; cursor: default; transform: scale(.9); }
