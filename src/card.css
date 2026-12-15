@@ -1,0 +1,105 @@
+/* ════════ Card component ──────────────────────────── */
+.card {
+  --card-bg: #fafafa;
+  --card-border: #dcdcdc;
+  --card-shadow: rgba(0,0,0,.15);
+  position: absolute; z-index: 30;
+  font-family: var(--font-body);
+  transition: opacity .25s, transform .25s;
+}
+.card[hidden] { display: block !important; opacity: 0; pointer-events: none; }
+
+/* ── big mode ──────────────────────────────────────── */
+.card--big {
+  inline-size: min(88vw, 480px);
+  max-block-size: min(90vh, 700px);
+  top: 60px; left: 20px;
+  border-radius: 8px 8px 8px 8px;
+  box-shadow: 0 4px 32px var(--card-shadow);
+  background: var(--card-bg);
+  border: 1px solid var(--card-border);
+  overflow: hidden;
+}
+.card--big .card__inner { padding: 20px; overflow-y: auto; max-block-size: inherit; }
+.card--big .card__close { display: flex; }
+.card--big .card__image-wrap { display: block; }
+.card--big .card__body { display: flex; flex-direction: column; gap: 12px; }
+
+/* ── small (preview) mode ──────────────────────────── */
+.card--small {
+  inline-size: 260px;
+  border-radius: 8px;
+  box-shadow: 0 2px 12px var(--card-shadow);
+  background: var(--card-bg);
+  border: 1px solid var(--card-border);
+}
+.card--small .card__inner { padding: 12px 14px; }
+.card--small .card__close { display: none; }
+.card--small .card__image-wrap { display: none; }
+.card--small .card__body { display: flex; flex-direction: column; gap: 6px; }
+.card--small .card__meta, .card--small .card__link { display: none; }
+.card--small .card__text p { font-size: 13px; }
+.card--small .card__translation { display: none; }
+
+/* ── square mode ───────────────────────────────────── */
+.card--square { display: none; }
+
+/* ── inner elements ────────────────────────────────── */
+.card__inner { position: relative; }
+.card__close {
+  position: absolute; top: 8px; right: 8px;
+  display: none; align-items: center; justify-content: center;
+  inline-size: 28px; block-size: 28px;
+  background: var(--accent-brown); color: var(--white);
+  border: none; border-radius: 50%; cursor: pointer;
+  font-size: 14px; z-index: 2;
+}
+.card__header {
+  display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 8px;
+  margin-block-end: 10px;
+}
+/* Кнопка закрытия живёт в правом верхнем углу (8–36px от края) —
+   отодвигаем дату на 48px, чтобы между ними был явный зазор. */
+.card--big .card__header { padding-inline-end: 48px; }
+.card__number { font-family: var(--font-heading); font-size: 20px; font-weight: 600; color: var(--text-primary); }
+.card__bullet { color: var(--text-muted); }
+.card__town { font-size: 15px; color: var(--text-secondary); }
+.card__date { font-size: 14px; color: var(--text-muted); margin-inline-start: auto; white-space: nowrap; }
+
+.card__image-wrap {
+  margin-block-end: 12px; text-align: center;
+  background: var(--bg-page); border-radius: 4px; padding: 4px;
+}
+.card__image { inline-size: 100%; max-block-size: 260px; object-fit: contain; border-radius: 2px; }
+
+.card__image-fallback {
+  min-block-size: 120px;
+  display: flex; align-items: center; justify-content: center;
+  color: var(--text-muted); font-size: 13px; font-style: italic;
+}
+
+.card__section-label {
+  display: block; font-size: 12px; color: var(--text-muted); text-transform: uppercase;
+  letter-spacing: .06em; margin-block-end: 2px;
+}
+.card__text p { font-family: var(--font-old); font-size: 17px; line-height: 1.45; color: var(--text-primary); }
+.card__translation p { font-size: 15px; line-height: 1.5; color: var(--text-primary); }
+
+.card__meta { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 13px; color: var(--text-secondary); }
+.card__meta-label { font-weight: 600; }
+
+.card__ext-link {
+  display: inline-block; margin-block-start: 6px;
+  color: var(--accent-brown); font-size: 13px;
+}
+
+.card__missing { color: var(--text-muted); font-style: italic; }
+
+/* ── mobile ────────────────────────────────────────── */
+@media (max-width: 640px) {
+  .card--big {
+    inset: 50px 10px auto 10px;
+    inline-size: auto;
+    max-block-size: 80vh;
+  }
+}
