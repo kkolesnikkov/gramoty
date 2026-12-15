@@ -482,7 +482,7 @@ function buildIntroHero() {
   const figure = document.createElement('figure');
   figure.className = 'intro-hero__figure';
   const img = document.createElement('img');
-  img.src = '/img/cover.png';
+  img.src = import.meta.env.BASE_URL + 'img/cover.png';
   img.alt =
     'Прорись берестяной грамоты № 24 — берестяная полоса с текстом древнерусскими буквами';
   img.decoding = 'async';
@@ -568,7 +568,7 @@ function showFinaleImage() {
   const wrap = document.createElement('figure');
   wrap.className = 'finale-image';
   const img = document.createElement('img');
-  img.src = '/img/202.png';
+  img.src = import.meta.env.BASE_URL + 'img/202.png';
   img.alt = 'Итоговая визуализация проекта';
   img.decoding = 'async';
   wrap.appendChild(img);
