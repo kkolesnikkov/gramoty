@@ -130,8 +130,6 @@ function renderStoryCards(docs, stage, targetPoint, opts = {}) {
   const width = stage.clientWidth;
   const height = stage.clientHeight;
   const mobile = width < 640;
-  // Веер (слайды «Люди»): отдельная раскладка с автоподгоном масштаба.
-  const isFan = !gallery && !compact && !mobile;
 
   const list = gallery ? docs.slice() : mobile ? docs.slice(0, 2) : docs.slice();
 
@@ -146,13 +144,7 @@ function renderStoryCards(docs, stage, targetPoint, opts = {}) {
             318,
             Math.floor((width - 48 - (list.length - 1) * 24) / Math.max(1, list.length)),
           )
-        : Math.min(
-            560,
-            Math.floor(width * 0.42),
-            list.length > 1
-              ? (width - 24 - (list.length - 1) * 24) / list.length
-              : width - 24,
-          );
+        : Math.min(360, width * 0.28);
   // Высоты карточек соответствуют размерам прорисей в CSS (окошко-под-прорись),
   // поэтому карточки раскладываются колонками: одинаковый отступ 24px между
   // карточками по горизонтали и вертикали, независимо от их фактической высоты.
@@ -160,7 +152,7 @@ function renderStoryCards(docs, stage, targetPoint, opts = {}) {
   // Высоты карточек под полное содержимое: прорись + шапка + оригинал +
   // перевод + метаданные (веерные карточки — легче).
   const mobileCardH = 285;
-  const cardH = gallery ? 375 : compact ? 368 : 620;
+  const cardH = gallery ? 375 : compact ? 368 : 320;
 
   // Описание колонок для каждого режима.
   let columnCount = 2;
@@ -198,19 +190,18 @@ function renderStoryCards(docs, stage, targetPoint, opts = {}) {
     anchorY = 44;
     columnX[0] = Math.max(12, (width - cardW) / 2);
   } else {
-    // Веер: до 4 колонок — по одной карточке в ряд; ряд центрируется
-    // на подсвеченной точке (зум приводит точку к центру экрана).
-    columnCount = list.length;
+    // Веер: чётные карточки — левая колонка от точки, нечётные — правая.
+    columnCount = 2;
     anchorCenter = true;
     anchorY = targetPoint.y;
-    const totalW = columnCount * cardW + (columnCount - 1) * GAP;
-    const startX = Math.max(
+    columnX[0] = Math.max(
       12,
-      Math.min((width - totalW) / 2, targetPoint.x - totalW / 2),
+      Math.min(width - cardW - 12, targetPoint.x - cardW - 40),
     );
-    for (let c = 0; c < columnCount; c += 1) {
-      columnX[c] = startX + c * (cardW + GAP);
-    }
+    columnX[1] = Math.max(
+      12,
+      Math.min(width - cardW - 12, targetPoint.x + 40),
+    );
   }
 
   // 1. Сначала раскладываем прямоугольники карточек по оценке высоты…
@@ -238,7 +229,7 @@ function renderStoryCards(docs, stage, targetPoint, opts = {}) {
       ? 'story-card story-card--gallery'
       : compact
         ? 'story-card story-card--compact'
-        : 'story-card story-card--fan';
+        : 'story-card';
     holder.dataset.doc = docId;
 
     Object.assign(holder.style, {
@@ -346,79 +337,44 @@ function renderStoryCards(docs, stage, targetPoint, opts = {}) {
   //    всегда ровно GAP. Прориси грузятся асинхронно и меняют высоту
   //    карточек — раскладка пересобирается после загрузки каждой из них.
   const lastTops = rects.map((r) => r.top);
-  const lastLefts = rects.map((r) => r.left);
-  const lastWidths = rects.map((r) => r.w);
-  let fanScale = 1;
   const relayout = () => {
     const measured = rects.map((r, i) => ({
       left: r.left,
       w: r.w,
       h: holders[i]?.offsetHeight || r.h,
     }));
-
-    if (isFan) {
-      // Веер: ряд карточек по числу грамот, центр — на подсвеченной точке.
-      // Если карточки не влезают по высоте — вся группа плавно масштабируется.
-      const maxH = Math.max(1, ...measured.map((m) => m.h));
-      fanScale = Math.max(0.4, Math.min(1, (height - 24) / maxH));
-      const vw = cardW * fanScale;
-      const n = measured.length;
-      const totalW = n * vw + (n - 1) * GAP;
-      const startX = Math.max(
-        12,
-        Math.min((width - totalW) / 2, targetPoint.x - totalW / 2),
-      );
-      measured.forEach((m, i) => {
-        // Ширина бокса остаётся дизайн-шириной — визуально сжимает transform;
-        // vw нужен только для расстановки колонок.
-        m.left = startX + i * (vw + GAP);
-        m.top = Math.max(12, anchorY - (m.h * fanScale) / 2);
-        const el = holders[i];
-        if (el) el.style.transform = fanScale < 1 ? `scale(${fanScale.toFixed(3)})` : '';
-      });
-    } else {
-      for (let c = 0; c < columnCount; c += 1) {
-        const indices = measured
-          .map((_, i) => i)
-          .filter((i) => i % columnCount === c);
-        // Нечётное число карточек: последняя колонка может остаться пустой.
-        if (!indices.length) continue;
-        let y = anchorY;
-        if (anchorCenter) {
-          const total =
-            indices.reduce((sum, i) => sum + measured[i].h, 0) +
-            GAP * Math.max(0, indices.length - 1);
-          y = Math.max(56, anchorY - total / 2);
-        }
-        // Колонка собирается строго с отступом GAP; если она вылезает за
-        // нижний край — вся колонка сдвигается вверх (зазоры не меняются).
-        const shift = (delta) => {
-          for (const i of indices) measured[i].top += delta;
-        };
-        for (const i of indices) {
-          measured[i].top = y;
-          y = measured[i].top + measured[i].h + GAP;
-        }
-        const last = indices[indices.length - 1];
-        const overflow =
-          measured[last].top + measured[last].h - (height - 16);
-        if (overflow > 0) shift(-overflow);
-        const first = indices[0];
-        if (measured[first].top < 56) shift(56 - measured[first].top);
+    for (let c = 0; c < columnCount; c += 1) {
+      const indices = measured
+        .map((_, i) => i)
+        .filter((i) => i % columnCount === c);
+      // Нечётное число карточек: последняя колонка может остаться пустой.
+      if (!indices.length) continue;
+      let y = anchorY;
+      if (anchorCenter) {
+        const total =
+          indices.reduce((sum, i) => sum + measured[i].h, 0) +
+          GAP * Math.max(0, indices.length - 1);
+        y = Math.max(56, anchorY - total / 2);
       }
+      // Колонка собирается строго с отступом GAP; если она вылезает за
+      // нижний край — вся колонка сдвигается вверх (зазоры не меняются).
+      const shift = (delta) => {
+        for (const i of indices) measured[i].top += delta;
+      };
+      for (const i of indices) {
+        measured[i].top = y;
+        y = measured[i].top + measured[i].h + GAP;
+      }
+      const last = indices[indices.length - 1];
+      const overflow =
+        measured[last].top + measured[last].h - (height - 16);
+      if (overflow > 0) shift(-overflow);
+      const first = indices[0];
+      if (measured[first].top < 56) shift(56 - measured[first].top);
     }
     measured.forEach((r, i) => {
       const el = holders[i];
-      if (!el) return;
-      if (r.left !== lastLefts[i]) {
-        el.style.left = `${r.left}px`;
-        lastLefts[i] = r.left;
-      }
-      if (r.w !== lastWidths[i]) {
-        el.style.width = `${r.w}px`;
-        lastWidths[i] = r.w;
-      }
-      if (r.top !== lastTops[i]) {
+      if (el && r.top !== lastTops[i]) {
         el.style.top = `${r.top}px`;
         lastTops[i] = r.top;
       }
