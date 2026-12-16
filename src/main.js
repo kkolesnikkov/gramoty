@@ -278,78 +278,48 @@ function renderStoryCards(docs, stage, targetPoint, opts = {}) {
     link.rel = 'noopener noreferrer';
     link.textContent = 'Открыть на gramoty.ru';
 
-    if (gallery || compact) {
-      // Полная карточка: оригинальный текст, перевод, датировки и
-      // сохранность — по нажатию ничего не открывается.
-      const docTexts = textsData?.[docId];
-      const ancient = stripTags(docTexts?.[0] || '');
-      const translation =
-        typeof docTexts?.[1] === 'string' ? stripTags(docTexts[1].trim()) : '';
+    // Полная карточка на всех слайдах (веер историй, галерея, кластеры):
+    // оригинальный текст, перевод, датировки и сохранность.
+    // Клик по карточке ничего не открывает поверх — вся информация уже здесь.
+    const docTexts = textsData?.[docId];
+    const ancient = stripTags(docTexts?.[0] || '');
+    const translation =
+      typeof docTexts?.[1] === 'string' ? stripTags(docTexts[1].trim()) : '';
 
-      const ancientBlock = document.createElement('div');
-      ancientBlock.className = 'story-card__ancient';
-      ancientBlock.textContent = plainTextOrPlaceholder(
-        ancient,
-        'Текст не сохранился',
-      );
+    const ancientBlock = document.createElement('div');
+    ancientBlock.className = 'story-card__ancient';
+    ancientBlock.textContent = plainTextOrPlaceholder(
+      ancient,
+      'Текст не сохранился',
+    );
 
-      const translationBlock = document.createElement('div');
-      translationBlock.className = 'story-card__translation';
-      translationBlock.textContent =
-        translation.length > 2 ? translation : stripTags(doc.summary || '');
+    const translationBlock = document.createElement('div');
+    translationBlock.className = 'story-card__translation';
+    translationBlock.textContent =
+      translation.length > 2 ? translation : stripTags(doc.summary || '');
 
-      const meta = document.createElement('div');
-      meta.className = 'story-card__meta';
-      const metaParts = [
-        ['Жанр', doc.genres?.length ? doc.genres.join(', ') : doc.genre],
-        ['Раскоп', doc.excavation],
-        ['Город', doc.town],
-        ['Сохранность', doc.state],
-      ].filter(([, v]) => v);
-      for (const [label, value] of metaParts) {
-        const item = document.createElement('span');
-        item.className = 'story-card__meta-item';
-        const name = document.createElement('b');
-        name.textContent = `${label}:`;
-        item.append(name, ` ${value}`);
-        meta.append(item);
-      }
-
-      holder.append(ancientBlock, translationBlock, meta, link);
-      holder.setAttribute(
-        'aria-label',
-        `Грамота № ${doc.number}, ${doc.town}, ${doc.date}`,
-      );
-    } else {
-      const title = document.createElement('span');
-      title.className = 'story-card__title';
-      // Перевод вместо описания; если перевода нет — описание.
-      const docTexts = textsData?.[docId];
-      const translation =
-        typeof docTexts?.[1] === 'string' ? docTexts[1].trim() : '';
-      title.textContent = stripTags(
-        translation.length > 2 ? translation : doc.summary || '',
-      );
-      // Клики по прокручиваемому переводу не должны открывать большую карточку.
-      title.addEventListener('click', (event) => {
-        if (title.scrollHeight > title.clientHeight + 1) {
-          event.stopPropagation();
-        }
-      });
-      holder.append(title, link);
-      holder.setAttribute('role', 'button');
-      holder.setAttribute('tabindex', '0');
-      holder.setAttribute('aria-label', `Открыть грамоту № ${doc.number}`);
-      holder.addEventListener('click', () => {
-        openCard(docId, { focus: true });
-      });
-      holder.addEventListener('keydown', (event) => {
-        if (event.key === 'Enter' || event.key === ' ') {
-          event.preventDefault();
-          openCard(docId, { focus: true });
-        }
-      });
+    const meta = document.createElement('div');
+    meta.className = 'story-card__meta';
+    const metaParts = [
+      ['Жанр', doc.genres?.length ? doc.genres.join(', ') : doc.genre],
+      ['Раскоп', doc.excavation],
+      ['Город', doc.town],
+      ['Сохранность', doc.state],
+    ].filter(([, v]) => v);
+    for (const [label, value] of metaParts) {
+      const item = document.createElement('span');
+      item.className = 'story-card__meta-item';
+      const name = document.createElement('b');
+      name.textContent = `${label}:`;
+      item.append(name, ` ${value}`);
+      meta.append(item);
     }
+
+    holder.append(ancientBlock, translationBlock, meta, link);
+    holder.setAttribute(
+      'aria-label',
+      `Грамота № ${doc.number}, ${doc.town}, ${doc.date}`,
+    );
 
     stage.appendChild(holder);
     storyCardEls.push(holder);
