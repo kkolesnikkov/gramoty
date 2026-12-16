@@ -98,10 +98,15 @@ function shuffledPool(size, seed) {
 }
 
 function clearStoryCards() {
+  if (storyCardsObserver) {
+    storyCardsObserver.disconnect();
+    storyCardsObserver = null;
+  }
   for (const el of storyCardEls) el.remove();
   storyCardEls = [];
   document.removeEventListener('click', handleOutsideCardClick, true);
 }
+let storyCardsObserver = null;
 
 // Клик мимо карточек кластера закрывает их и снимает подсветку кластера.
 function handleOutsideCardClick(event) {
@@ -200,17 +205,18 @@ function renderStoryCards(docs, stage, targetPoint, opts = {}) {
   }
 
   // 1. Сначала раскладываем прямоугольники карточек по оценке высоты…
+  //    Колонки укладываются строго последовательно — клампы тут запрещены:
+  //    Math.min мог поставить строку 2 ВЫШЕ строки 1 (взаимное наложение).
   const rects = [];
-  for (let index = 0; index < list.length; index += 1) {
-    const col = index % columnCount;
-    const row = Math.floor(index / columnCount);
-    const h = mobile ? mobileCardH : cardH;
-    rects.push({
-      left: columnX[col],
-      top: Math.max(56, Math.min(anchorY + row * (cardH + GAP), height - cardH - 16)),
-      w: cardW,
-      h,
-    });
+  {
+    const rowH = mobile ? mobileCardH : cardH;
+    const columnNextY = new Array(columnCount).fill(anchorY);
+    for (let index = 0; index < list.length; index += 1) {
+      const col = index % columnCount;
+      const top = Math.max(56, columnNextY[col]);
+      rects.push({ left: columnX[col], top, w: cardW, h: rowH });
+      columnNextY[col] = top + rowH + GAP;
+    }
   }
 
   // 2. Затем создаём DOM.
@@ -408,16 +414,11 @@ function renderStoryCards(docs, stage, targetPoint, opts = {}) {
   // Пересчёт после готовности шрифтов: метрики текста меняют высоты карточек.
   document.fonts?.ready?.then(() => relayout()).catch(() => {});
   document.fonts?.addEventListener?.('loadingdone', relayout);
-  // Перестраховка: перегоняем раскладку в rAF первые ~1.5s — покрывает
-  // загрузки прорисей, своп шрифта и любые задержки layout.
-  let relayoutFrames = 90;
-  const relayoutLoop = () => {
-    relayout();
-    if ((relayoutFrames -= 1) > 0) requestAnimationFrame(relayoutLoop);
-  };
-  requestAnimationFrame(relayoutLoop);
-  setTimeout(relayout, 1000);
-  setTimeout(relayout, 2500);
+  // ResizeObserver: любая смена высоты карточки (медленная сеть, шрифт,
+  // другой масштаб экрана) триггерит пересборку — без лимита «90 кадров».
+  if (storyCardsObserver) storyCardsObserver.disconnect();
+  storyCardsObserver = new ResizeObserver(() => relayout());
+  for (const el of holders) if (el) storyCardsObserver.observe(el);
   for (const holder of holders) {
     holder
       ?.querySelectorAll('.story-card__image')

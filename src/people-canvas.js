@@ -47,32 +47,47 @@ export class PeopleCanvas {
 
     this._resize();
     this._bindResize();
+    this._bindDprChange();
     // Кадровый цикл запускается по требованию (_wake), а не крутится вечно.
   }
 
   _resize() {
-    const dpr = window.devicePixelRatio || 1;
+    // Кап 1..2: буфер больше 2× физического размера даёт нагрузку без выгоды.
+    const dpr = Math.min(2, Math.max(1, window.devicePixelRatio || 1));
     const rect = this.canvas.parentElement?.getBoundingClientRect() || { width: 1600, height: 900 };
     this.width = rect.width;
     this.height = rect.height;
+    this._dpr = dpr;
     this.canvas.width = this.width * dpr;
     this.canvas.height = this.height * dpr;
     this.canvas.style.width = this.width + 'px';
     this.canvas.style.height = this.height + 'px';
-    this.ctx.scale(dpr, dpr);
+    // Буфер пересоздан и очищен браузером: следующая отрисовка перерисует всё.
+    this._dirty = true;
+    this._wake();
   }
 
   _bindResize() {
     let timer;
     window.addEventListener('resize', () => {
       clearTimeout(timer);
-      timer = setTimeout(() => {
-        this._resize();
-        // Канвас очищен при ресайзе — нужно перерисовать содержимое.
-        this._dirty = true;
-        this._wake();
-      }, 200);
+      timer = setTimeout(() => { this._resize(); }, 200);
     });
+  }
+
+  /** Смена масштаба экрана (другой монитор, Ctrl+колесо) — пересобрать буфер. */
+  _bindDprChange() {
+    try {
+      const mql = window.matchMedia(`(resolution: ${window.devicePixelRatio}dppx)`);
+      const onChange = () => {
+        mql.removeEventListener?.('change', onChange);
+        this._resize();
+        this._bindDprChange();
+      };
+      mql.addEventListener?.('change', onChange);
+    } catch {
+      // Старые браузеры без matchMedia-листенеров: пропускаем.
+    }
   }
 
   generateOnce(count = 3000, seed = 20241215) {
@@ -354,12 +369,17 @@ export class PeopleCanvas {
     const ctx = this.ctx;
     const w = this.width;
     const h = this.height;
+    const dpr = this._dpr || 1;
     ctx.save();
+    // Полная очистка буфера в device-пикселях — иначе при dpr>1 за пределами
+    // CSS-области остаются застывшие точки («следы кругов»).
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.clearRect(0, 0, w, h);
+    ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
 
     const { scale, ox, oy } = this._anim;
-    ctx.setTransform(scale, 0, 0, scale, ox, oy);
+    // Точки заданы в CSS-пикселях: умножаем трансформ на dpr, чтобы позиции
+    // и радиусы на экране совпадали с математикой карточек при любом масштабе.
+    ctx.setTransform(dpr * scale, 0, 0, dpr * scale, dpr * ox, dpr * oy);
 
     const visibleCount = Math.max(0, Math.ceil(this.people.length * this._reveal));
 

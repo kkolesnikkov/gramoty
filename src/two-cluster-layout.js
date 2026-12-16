@@ -49,14 +49,31 @@ export function buildTwoClusterLayout(ctx) {
   const cx1 = visualLeft + usableWidth * (mobile ? 0.68 : 0.72);
   const cx2 = visualLeft + usableWidth * (mobile ? 0.32 : 0.28);
   const cy = height * (mobile ? 0.33 : 0.45);
-  const sigmaX = usableWidth * (mobile ? 0.09 : 0.075);
-  const sigmaY = height * (mobile ? 0.11 : 0.17);
+  // σ подгоняется под экран: ±3σ должны помещаться между краем сцены
+  // и полосой подписей — иначе хвосты нормального распределения упираются
+  // в границы и кламп сгребает точки в «грудку» у края.
+  const labelStrip = 56; // две строки подписей под облаком
+  const edge = 24;
+  const sigmaY = Math.max(
+    18,
+    Math.min(
+      height * (mobile ? 0.11 : 0.17),
+      (cy - edge) / 3,
+      (height - 16 - labelStrip - cy) / 3,
+    ),
+  );
+  const sigmaXBase = usableWidth * (mobile ? 0.09 : 0.075);
+  const sigmaXFor = (cx) =>
+    Math.max(
+      18,
+      Math.min(sigmaXBase, (cx - (visualLeft + 30)) / 3, (width - 30 - cx) / 3),
+    );
 
   const rand1 = mulberry32(20241221);
   const rand2 = mulberry32(20241222);
   const { privatePaths, otherPaths } = assignClusters(two);
 
-  function place(paths, cx, fill, rand) {
+  function place(paths, cx, fill, rand, sigmaX) {
     for (const path of paths) {
       const x = cx + gauss(rand) * sigmaX;
       const y = cy + gauss(rand) * sigmaY;
@@ -70,8 +87,8 @@ export function buildTwoClusterLayout(ctx) {
     }
   }
 
-  place(privatePaths, cx1, 'var(--cluster-private)', rand1);
-  place(otherPaths, cx2, 'var(--cluster-other)', rand2);
+  place(privatePaths, cx1, 'var(--cluster-private)', rand1, sigmaXFor(cx1));
+  place(otherPaths, cx2, 'var(--cluster-other)', rand2, sigmaXFor(cx2));
 
   const countPrivate = privatePaths.length;
   const countOther = otherPaths.length;
@@ -123,8 +140,20 @@ export function buildMergedCloudLayout(ctx, opts = {}) {
   const usableWidth = width - visualLeft;
   const cx = visualLeft + usableWidth * 0.5;
   const cy = height * (mobile ? 0.35 : 0.48);
-  const sigmaX = usableWidth * (mobile ? 0.17 : 0.16);
-  const sigmaY = height * (mobile ? 0.13 : 0.24);
+  // σ подгоняется под экран: ±3σ внутри границ — без «грудок» у краёв.
+  const edge = 24;
+  const sigmaY = Math.max(
+    20,
+    Math.min(height * (mobile ? 0.13 : 0.24), (cy - edge) / 3, (height - 24 - cy) / 3),
+  );
+  const sigmaX = Math.max(
+    24,
+    Math.min(
+      usableWidth * (mobile ? 0.17 : 0.16),
+      (cx - (visualLeft + 30)) / 3,
+      (width - 30 - cx) / 3,
+    ),
+  );
 
   const rand = mulberry32(20241231);
   const all = [...privatePaths, ...otherPaths];
