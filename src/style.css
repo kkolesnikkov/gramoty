@@ -140,6 +140,19 @@ body {
 .story-card--gallery .story-card__image {
   max-block-size: 140px;
 }
+/* Галерея «Ругались» (слайд 3/0, широкие экраны): колонки карточек
+   растягиваются от уровня аннотации до низа сцены; конкретную геометрию
+   (top/height каждого ряда) задаёт JS — здесь только окошко под прорись. */
+@media (min-width: 900px) {
+  body[data-scene="persons-swearing"] .story-card--gallery .story-card__image {
+    max-block-size: none;
+    block-size: auto;
+    flex: 1 1 auto;
+    min-block-size: 0;
+    inline-size: 100%;
+    object-fit: contain;
+  }
+}
 .story-card--compact .story-card__image {
   max-block-size: 114px;
 }
@@ -204,7 +217,8 @@ body {
   position: absolute; z-index: 20; max-inline-size: min(80vw, 460px);
   pointer-events: none; isolation: isolate; display: grid;
 }
-.copy-content { grid-area: 1 / 1; }
+/* Пара карточек: основная + заметка под ней; анимируются как единое целое. */
+.copy-stack { grid-area: 1 / 1; display: flex; flex-direction: column; gap: 12px; }
 .copy-panel[data-placement="left"] { inset: var(--topbar-h) auto auto 24px; }
 .copy-panel[data-placement="right"] { inset: var(--topbar-h) 24px auto auto; }
 .copy-panel[data-placement="center"] { inset: var(--topbar-h) auto auto 50%; transform: translateX(-50%); text-align: center; }
@@ -215,6 +229,11 @@ body {
   backdrop-filter: blur(6px); box-shadow: 0 2px 20px rgba(0,0,0,.08);
   max-block-size: 75vh; overflow-y: auto;
 }
+/* Вторая карточка-заметка под основной — тот же вид, отдельная карточка. */
+.copy-content--notes { overflow-y: visible; }
+.copy-note { margin-block: 0.55em 0; font-size: 14px; line-height: 1.5; }
+.copy-note:first-child { margin-block-start: 0; }
+.copy-note b { display: block; margin-block-end: 2px; }
 .copy-kicker { font-size: 12px; color: var(--accent-brown); letter-spacing: .08em; text-transform: uppercase; margin-block-end: 4px; }
 .copy-title { font-family: 'Beresta', var(--font-body); font-size: clamp(20px, 3.5vw, 34px); font-weight: 400; text-transform: uppercase; letter-spacing: .03em; line-height: 1.15; color: var(--text-primary); margin-block-end: .2em; }
 .copy-title-echo {

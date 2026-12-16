@@ -15,6 +15,20 @@ function appendParagraphs(parent, body) {
   const items = Array.isArray(body) ? body : [body];
   for (const item of items) {
     if (item === null || item === undefined || item === '') continue;
+    if (typeof item === 'object' && item.list) {
+      // Заметки с подзаголовками: <b>№ N</b> + текст под ним.
+      for (const note of item.list) {
+        if (!note?.text) continue;
+        const p = document.createElement('p');
+        p.className = 'copy-note';
+        const head = document.createElement('b');
+        head.textContent = note.head || '';
+        p.appendChild(head);
+        p.appendChild(document.createTextNode(note.text));
+        parent.appendChild(p);
+      }
+      continue;
+    }
     if (typeof item === 'object' && item.image) {
       const image = document.createElement('img');
       image.className = 'copy-image';
@@ -144,6 +158,19 @@ function createCopyElement(content) {
   return article;
 }
 
+function createCopyBlock(content) {
+  // Блок анимации: основная карточка + вторая карточка-заметка под ней.
+  const stack = document.createElement('div');
+  stack.className = 'copy-stack';
+  stack.appendChild(createCopyElement(content));
+  if (content.notes?.length) {
+    const aside = createCopyElement({ body: [{ list: content.notes }] });
+    aside.classList.add('copy-content--notes');
+    stack.appendChild(aside);
+  }
+  return stack;
+}
+
 export class CopyPanel {
   constructor(element) {
     this.element = element;
@@ -184,7 +211,7 @@ export class CopyPanel {
 
     if (this.timeline) this.finish();
 
-    const next = createCopyElement(content);
+    const next = createCopyBlock(content);
     const old = this.current;
 
     this.setPlacement(placement);

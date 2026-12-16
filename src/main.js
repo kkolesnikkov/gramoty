@@ -130,6 +130,11 @@ function renderStoryCards(docs, stage, targetPoint, opts = {}) {
   const width = stage.clientWidth;
   const height = stage.clientHeight;
   const mobile = width < 640;
+  // Галерея «Ругались»: растянутые карточки — только на широких экранах.
+  const stretch = gallery && opts.stretch === true && width >= 900;
+  const topbarH = stretch
+    ? parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--topbar-h')) || 42
+    : 0;
 
   const list = gallery ? docs.slice() : mobile ? docs.slice(0, 2) : docs.slice();
 
@@ -159,10 +164,19 @@ function renderStoryCards(docs, stage, targetPoint, opts = {}) {
   let anchorY = 44;
   let anchorCenter = false; // 'top' — колонки растут вниз от anchorY;
   // 'center' — колонка центрируется по вертикали (веер вокруг точки героев).
+  let columnHeight = 0; // высота карточки при растянутой галерее
   const columnX = [];
   if (gallery) {
     columnCount = 2;
-    anchorY = width >= 900 ? 110 : 44;
+    const rows = Math.max(1, Math.ceil(list.length / columnCount));
+    if (stretch) {
+      // Колонки делят высоту сцены от уровня аннотации (--topbar-h)
+      // до низа с небольшим отступом: 2 ряда по 2 карточки.
+      anchorY = topbarH;
+      columnHeight = (height - topbarH - 16 - GAP * (rows - 1)) / rows;
+    } else {
+      anchorY = width >= 900 ? 110 : 44;
+    }
     const x0 =
       width >= 900
         ? 520
@@ -209,11 +223,11 @@ function renderStoryCards(docs, stage, targetPoint, opts = {}) {
   //    Math.min мог поставить строку 2 ВЫШЕ строки 1 (взаимное наложение).
   const rects = [];
   {
-    const rowH = mobile ? mobileCardH : cardH;
+    const rowH = stretch ? columnHeight : mobile ? mobileCardH : cardH;
     const columnNextY = new Array(columnCount).fill(anchorY);
     for (let index = 0; index < list.length; index += 1) {
       const col = index % columnCount;
-      const top = Math.max(56, columnNextY[col]);
+      const top = stretch ? columnNextY[col] : Math.max(56, columnNextY[col]);
       rects.push({ left: columnX[col], top, w: cardW, h: rowH });
       columnNextY[col] = top + rowH + GAP;
     }
@@ -238,6 +252,7 @@ function renderStoryCards(docs, stage, targetPoint, opts = {}) {
       width: `${cardW}px`,
       animationDelay: `${index * 70}ms`,
     });
+    if (stretch) holder.style.height = `${columnHeight}px`;
 
     const urls = resolveImageUrls(doc);
     const img = document.createElement('img');
@@ -370,7 +385,8 @@ function renderStoryCards(docs, stage, targetPoint, opts = {}) {
         measured[last].top + measured[last].h - (height - 16);
       if (overflow > 0) shift(-overflow);
       const first = indices[0];
-      if (measured[first].top < 56) shift(56 - measured[first].top);
+      // Растянутая галерея сама задаёт точный уровень от верха сцены.
+      if (!stretch && measured[first].top < 56) shift(56 - measured[first].top);
     }
     measured.forEach((r, i) => {
       const el = holders[i];
@@ -1115,6 +1131,15 @@ function buildScenes({ coreData, texts, copyPanel, card, names }) {
     copy: {
       title: 'В Древнем Новгороде тоже ругались',
       body: 'Раньше существовал миф о том, что русский мат берёт свои корни в монгольском влиянии, но находки новгородских грамот это опровергают.',
+      notes: [
+        { head: '№ 330', text: ' — дразнилка с участием нецензурных слов и сюжетов' },
+        {
+          head: '№ 35',
+          text: ' — автор письма использует замысловатые ругательства «ебехота» — «похотливый», и менее ясное «аѥсова» — по-видимому, сложное слово из аѥ ‛яйцо’ и «совати», а ещё мы видим фразу «еби лежѧ», которая имеет смысл близкий к «не оригинальничай»',
+        },
+        { head: '№ 531', text: ' — фигурируют знакомые нам оскорбления в сторону сестры и дочери' },
+        { head: '№ 1082', text: ' — «посак» — лингвисты трактуют это слово как вор, мошенник' },
+      ],
       placement: 'left',
     },
     layout: () => ({}),
@@ -1126,6 +1151,7 @@ function buildScenes({ coreData, texts, copyPanel, card, names }) {
       peopleCanvas?.resetMode();
       renderStoryCards(['330', 'St_R_35', '531', '1082'], stageEl, null, {
         mode: 'gallery',
+        stretch: true,
       });
     },
     exit: (ctx) => {
