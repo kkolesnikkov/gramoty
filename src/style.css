@@ -127,7 +127,9 @@ body {
   transition: transform 0.15s ease, box-shadow 0.15s ease;
   font-family: var(--font-body);
 }
-.story-card:hover { transform: translateY(-3px); box-shadow: 0 6px 24px rgba(0, 0, 0, 0.18); }
+/* Ховер через отдельное свойство translate: оно композируется с inline
+   transform (масштаб веерных карточек), а не перезаписывает его. */
+.story-card:hover { translate: 0 -3px; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.18); }
 .story-card__image {
   inline-size: 100%;
   /* Окошко подстраивается под пропорции прориси (кап сверху). */
@@ -198,6 +200,15 @@ body {
 .story-card--compact { padding: 10px 12px; gap: 5px; }
 .story-card { animation: story-card-in .35s ease both; }
 @keyframes story-card-in { from { opacity: 0; translate: 0 10px; } to { opacity: 1; translate: 0 0; } }
+/* ── веерные карточки историй (слайды «Люди»): крупные полные карточки ── */
+.story-card--fan { padding: 14px 18px; gap: 8px; transform-origin: top left; }
+.story-card--fan .story-card__image { max-block-size: 250px; }
+.story-card--fan .story-card__number { font-size: 22px; }
+.story-card--fan .story-card__date { font-size: 17px; }
+.story-card--fan .story-card__ancient { max-block-size: 78px; font-size: 20px; }
+.story-card--fan .story-card__translation { max-block-size: 96px; font-size: 18px; }
+.story-card--fan .story-card__meta { font-size: 17px; }
+.story-card--fan .story-card__link { font-size: 17px; }
 
 /* ── copy panel ────────────────────────────────────── */
 .copy-panel {
